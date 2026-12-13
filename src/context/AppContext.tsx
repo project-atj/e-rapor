@@ -66,14 +66,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSelectedTahunAjaranState(ta);
     try {
       localStorage.setItem(SELECTED_TAHUN_KEY, ta);
-    } catch {}
+    } catch { }
   }, []);
 
   const setSelectedSemester = useCallback((sem: '1 (Satu)' | '2 (Dua)') => {
     setSelectedSemesterState(sem);
     try {
       localStorage.setItem(SELECTED_SEMESTER_KEY, sem);
-    } catch {}
+    } catch { }
   }, []);
 
   const dbRef = useRef<AppDatabase>(initialDatabase);
@@ -98,7 +98,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         localStorage.setItem(PENDING_DB_PATCH_KEY, JSON.stringify(patch));
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const persistPendingSheetPatch = useCallback((patch: DatabasePatch) => {
@@ -110,7 +110,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         localStorage.setItem(PENDING_SHEET_PATCH_KEY, JSON.stringify(patch));
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const getAllLocalPendingPatch = useCallback((): DatabasePatch => {
@@ -130,7 +130,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const writeNow = () => {
       try {
         localStorage.setItem(CACHE_DB_KEY, JSON.stringify(dataToCache));
-      } catch {}
+      } catch { }
     };
     if (immediate) {
       writeNow();
@@ -243,20 +243,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [commitLocalDb, getAllLocalPendingPatch, persistPendingSheetPatch]);
 
-  const scheduleSheetSync = useCallback(
-    (delayMs = 30000) => {
-      const cfg = dbRef.current.spreadsheetConfig;
-      if (!cfg?.autoSync || !cfg?.webAppUrl) return;
-      if (sheetSyncTimerRef.current) {
-        clearTimeout(sheetSyncTimerRef.current);
-      }
-      sheetSyncTimerRef.current = setTimeout(() => {
-        flushSheetPatchQueue();
-      }, delayMs);
-    },
-    [flushSheetPatchQueue]
-  );
-
   const saveAndSyncNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
     if (sheetSyncTimerRef.current) {
       clearTimeout(sheetSyncTimerRef.current);
@@ -300,7 +286,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             e.returnValue = '';
           }
         }
-      } catch {}
+      } catch { }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     window.addEventListener('pagehide', handleBeforeUnload);
@@ -333,7 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         savedTahun = localStorage.getItem(SELECTED_TAHUN_KEY);
         savedSemester = localStorage.getItem(SELECTED_SEMESTER_KEY);
-      } catch {}
+      } catch { }
 
       try {
         let serverDb: AppDatabase | null = null;
@@ -342,7 +328,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (res.ok) {
             serverDb = await res.json();
           }
-        } catch {}
+        } catch { }
 
         // Gunakan data paling lengkap antara serverDb vs cachedDb (mencegah cold-start Vercel menimpa cache lokal)
         let data: AppDatabase = serverDb || cachedDb || initialDatabase;
@@ -478,47 +464,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   true
                 );
                 if (pullJson.ok && pullJson.db) {
-                    const localPending = getAllLocalPendingPatch();
-                    let remoteWithLocal = isPatchEmpty(localPending)
-                      ? (pullJson.db as AppDatabase)
-                      : applyDatabasePatch(pullJson.db as AppDatabase, localPending);
+                  const localPending = getAllLocalPendingPatch();
+                  let remoteWithLocal = isPatchEmpty(localPending)
+                    ? (pullJson.db as AppDatabase)
+                    : applyDatabasePatch(pullJson.db as AppDatabase, localPending);
 
-                    // Jangan sampai tarikan Google Sheets yang lebih lama/kosong menghapus nilai yang baru diinput lokal
-                    const cur = dbRef.current;
-                    const preserveZero = (localVal?: string, remoteVal?: string) =>
-                      localVal && /^0\d+$/.test(localVal) && remoteVal === localVal.replace(/^0+/, '')
-                        ? localVal
-                        : remoteVal ?? '';
-                    if (cur.school && remoteWithLocal.school) {
-                      remoteWithLocal = {
-                        ...remoteWithLocal,
-                        school: {
-                          ...remoteWithLocal.school,
-                          telepon: preserveZero(cur.school.telepon, remoteWithLocal.school.telepon),
-                          kodePos: preserveZero(cur.school.kodePos, remoteWithLocal.school.kodePos),
-                          npsn: preserveZero(cur.school.npsn, remoteWithLocal.school.npsn),
-                          nipKepalaSekolah: preserveZero(cur.school.nipKepalaSekolah, remoteWithLocal.school.nipKepalaSekolah),
-                        },
-                      };
-                    }
-                    if (
-                      (cur.nilaiMapel?.length || 0) > 0 &&
-                      (remoteWithLocal.nilaiMapel?.length || 0) === 0
-                    ) {
-                      remoteWithLocal = { ...remoteWithLocal, nilaiMapel: cur.nilaiMapel };
-                    }
-                    if (
-                      (cur.nilaiKokurikuler?.length || 0) > 0 &&
-                      (remoteWithLocal.nilaiKokurikuler?.length || 0) === 0
-                    ) {
-                      remoteWithLocal = {
-                        ...remoteWithLocal,
-                        kokurikulerConfigs: cur.kokurikulerConfigs,
-                        nilaiKokurikuler: cur.nilaiKokurikuler,
-                      };
-                    }
-                    commitLocalDb(remoteWithLocal, true);
-                    setLastSaved('Tersinkron dari Spreadsheet');
+                  // Jangan sampai tarikan Google Sheets yang lebih lama/kosong menghapus nilai yang baru diinput lokal
+                  const cur = dbRef.current;
+                  const preserveZero = (localVal?: string, remoteVal?: string) =>
+                    localVal && /^0\d+$/.test(localVal) && remoteVal === localVal.replace(/^0+/, '')
+                      ? localVal
+                      : remoteVal ?? '';
+                  if (cur.school && remoteWithLocal.school) {
+                    remoteWithLocal = {
+                      ...remoteWithLocal,
+                      school: {
+                        ...remoteWithLocal.school,
+                        telepon: preserveZero(cur.school.telepon, remoteWithLocal.school.telepon),
+                        kodePos: preserveZero(cur.school.kodePos, remoteWithLocal.school.kodePos),
+                        npsn: preserveZero(cur.school.npsn, remoteWithLocal.school.npsn),
+                        nipKepalaSekolah: preserveZero(cur.school.nipKepalaSekolah, remoteWithLocal.school.nipKepalaSekolah),
+                      },
+                    };
+                  }
+                  if (
+                    (cur.nilaiMapel?.length || 0) > 0 &&
+                    (remoteWithLocal.nilaiMapel?.length || 0) === 0
+                  ) {
+                    remoteWithLocal = { ...remoteWithLocal, nilaiMapel: cur.nilaiMapel };
+                  }
+                  if (
+                    (cur.nilaiKokurikuler?.length || 0) > 0 &&
+                    (remoteWithLocal.nilaiKokurikuler?.length || 0) === 0
+                  ) {
+                    remoteWithLocal = {
+                      ...remoteWithLocal,
+                      kokurikulerConfigs: cur.kokurikulerConfigs,
+                      nilaiKokurikuler: cur.nilaiKokurikuler,
+                    };
+                  }
+                  commitLocalDb(remoteWithLocal, true);
+                  setLastSaved('Tersinkron dari Spreadsheet');
                 } else {
                   setLastSaved('Spreadsheet belum dimuat (klik Segarkan)');
                 }
@@ -601,15 +587,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const safeRemoteDb: AppDatabase =
             cur.school && remoteDb.school
               ? {
-                  ...remoteDb,
-                  school: {
-                    ...remoteDb.school,
-                    telepon: preserveZero(cur.school.telepon, remoteDb.school.telepon),
-                    kodePos: preserveZero(cur.school.kodePos, remoteDb.school.kodePos),
-                    npsn: preserveZero(cur.school.npsn, remoteDb.school.npsn),
-                    nipKepalaSekolah: preserveZero(cur.school.nipKepalaSekolah, remoteDb.school.nipKepalaSekolah),
-                  },
-                }
+                ...remoteDb,
+                school: {
+                  ...remoteDb.school,
+                  telepon: preserveZero(cur.school.telepon, remoteDb.school.telepon),
+                  kodePos: preserveZero(cur.school.kodePos, remoteDb.school.kodePos),
+                  npsn: preserveZero(cur.school.npsn, remoteDb.school.npsn),
+                  nipKepalaSekolah: preserveZero(cur.school.nipKepalaSekolah, remoteDb.school.nipKepalaSekolah),
+                },
+              }
               : remoteDb;
           const localPending = getAllLocalPendingPatch();
           const merged = isPatchEmpty(localPending)
@@ -714,9 +700,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         return {
           ok: true,
-          message: `Berhasil menyimpan seluruh data ke Google Spreadsheet "${
-            json.spreadsheetName || 'Online'
-          }"!`,
+          message: `Berhasil menyimpan seluruh data ke Google Spreadsheet "${json.spreadsheetName || 'Online'
+            }"!`,
         };
       } catch (err: any) {
         return {
@@ -755,15 +740,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const nextRemote: AppDatabase =
             cur.school && json.db.school
               ? {
-                  ...json.db,
-                  school: {
-                    ...json.db.school,
-                    telepon: preserveZero(cur.school.telepon, json.db.school.telepon),
-                    kodePos: preserveZero(cur.school.kodePos, json.db.school.kodePos),
-                    npsn: preserveZero(cur.school.npsn, json.db.school.npsn),
-                    nipKepalaSekolah: preserveZero(cur.school.nipKepalaSekolah, json.db.school.nipKepalaSekolah),
-                  },
-                }
+                ...json.db,
+                school: {
+                  ...json.db.school,
+                  telepon: preserveZero(cur.school.telepon, json.db.school.telepon),
+                  kodePos: preserveZero(cur.school.kodePos, json.db.school.kodePos),
+                  npsn: preserveZero(cur.school.npsn, json.db.school.npsn),
+                  nipKepalaSekolah: preserveZero(cur.school.nipKepalaSekolah, json.db.school.nipKepalaSekolah),
+                },
+              }
               : json.db;
           pendingDbPatchRef.current = {};
           inFlightDbPatchRef.current = {};
@@ -781,9 +766,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         return {
           ok: true,
-          message: `Berhasil memuat data terbaru dari Google Spreadsheet "${
-            json.spreadsheetName || 'Online'
-          }"!`,
+          message: `Berhasil memuat data terbaru dari Google Spreadsheet "${json.spreadsheetName || 'Online'
+            }"!`,
         };
       } catch (err: any) {
         return {
@@ -923,17 +907,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }, 250);
 
-      // 3. Auto-sinkron cadangan santai ke Google Spreadsheet (jeda 30 detik jika guru lupa klik tombol Simpan)
-      if (nextState.spreadsheetConfig?.autoSync && nextState.spreadsheetConfig?.webAppUrl) {
-        scheduleSheetSync(30000);
-      }
+      // 3. Sinkronisasi ke Google Spreadsheet dilakukan saat guru klik tombol "Simpan & Sinkronkan"
+      // (agar jauh lebih teratur, ringan, dan tidak mengirim data setengah jadi saat mengetik)
     },
     [
       commitLocalDb,
       getAllLocalPendingPatch,
       persistPendingDbPatch,
       persistPendingSheetPatch,
-      scheduleSheetSync,
     ]
   );
 
