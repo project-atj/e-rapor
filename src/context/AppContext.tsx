@@ -504,6 +504,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                     };
                   }
                   commitLocalDb(remoteWithLocal, true);
+                  if (!savedTahun && remoteWithLocal.school?.tahunAjaranAktif) {
+                    setSelectedTahunAjaranState(remoteWithLocal.school.tahunAjaranAktif);
+                  }
+                  if (
+                    !savedSemester &&
+                    (remoteWithLocal.school?.semesterAktif === '1 (Satu)' ||
+                      remoteWithLocal.school?.semesterAktif === '2 (Dua)')
+                  ) {
+                    setSelectedSemesterState(remoteWithLocal.school.semesterAktif);
+                  }
                   setLastSaved('Tersinkron dari Spreadsheet');
                 } else {
                   setLastSaved('Spreadsheet belum dimuat (klik Segarkan)');
