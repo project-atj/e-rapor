@@ -2,11 +2,11 @@ import { AppDatabase } from './types';
 
 export const initialDatabase: AppDatabase = {
   school: {
-    appTitle: 'e-RAPOR KMPM',
+    appTitle: 'e-Rapor SMA AT-TIJAARAH',
     appSubtitle: 'Sistem Informasi Penilaian & Rapor Kurikulum Merdeka',
     npsn: '',
     namaSekolah: '',
-    jenjang: 'SD',
+    jenjang: 'SMA',
     nisNssNds: '',
     alamat: '',
     kodePos: '',
@@ -21,10 +21,10 @@ export const initialDatabase: AppDatabase = {
     kementerian: 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA',
     kepalaSekolah: '',
     nipKepalaSekolah: '',
-    tahunAjaranAktif: '2025/2026',
+    tahunAjaranAktif: '2026/2027',
     semesterAktif: '1 (Satu)',
-    tanggalMasuk: '2025-07-15',
-    tanggalRapor: '2025-12-24',
+    tanggalMasuk: '2026-07-20',
+    tanggalRapor: '2026-12-23',
   },
   users: [
     {
@@ -487,4 +487,11 @@ export const initialDatabase: AppDatabase = {
   nilaiEkskul: [],
   kehadiranCatatan: [],
   mutasiList: [],
+  spreadsheetConfig: {
+    webAppUrl:
+      process.env.NEXT_PUBLIC_SHEETS_WEBAPP_URL ||
+      'https://script.google.com/macros/s/AKfycbwwIPeVqGlbIgUzEAbsH9VS3pIu8FzStrFgMSMVasOfKYf4whCDcfSI04zjyYjJc3XfyQ/exec',
+    autoSync: true,
+    lastSyncStatus: 'idle',
+  },
 };
