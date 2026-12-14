@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { useApp } from '@/context/AppContext';
 import { KehadiranCatatanSiswa, NilaiEkskulSiswa } from '@/lib/types';
 import { filterSiswaByKelasAndYear } from '@/lib/studentUtils';
@@ -19,12 +20,22 @@ import {
   ArrowLeft,
   ArrowRight,
   Lock,
+  Download,
+  Upload,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 
 export function EkskulAttendanceModule() {
   const { db, updateDb, selectedKelasId, selectedTahunAjaran, selectedSemester } = useApp();
   const [subTab, setSubTab] = useState<'kehadiran' | 'ekskul'>('kehadiran');
   const [newEkskulName, setNewEkskulName] = useState('');
+  const [importStatus, setImportStatus] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const kehadiranExcelInputRef = useRef<HTMLInputElement | null>(null);
+  const ekskulExcelInputRef = useRef<HTMLInputElement | null>(null);
 
   const siswaKelas = filterSiswaByKelasAndYear(db.siswaList, selectedKelasId, selectedTahunAjaran);
 
@@ -321,6 +332,372 @@ export function EkskulAttendanceModule() {
     });
   };
 
+  const currentKelas = db.kelasList.find((k) => k.id === selectedKelasId);
+
+  const matchSiswaFromRow = (row: Record<string, unknown>) => {
+    const rowNisn = String(row['NISN'] ?? '').trim();
+    const rowNis = String(row['NIS'] ?? '').trim();
+    const rowNama = String(row['Nama Siswa'] ?? row['NAMA SISWA'] ?? row['Nama'] ?? '')
+      .trim()
+      .toLowerCase();
+    return siswaKelas.find(
+      (s) =>
+        (rowNisn && String(s.nisn || '').trim() === rowNisn) ||
+        (rowNis && String(s.nis || '').trim() === rowNis) ||
+        (rowNama && s.nama.trim().toLowerCase() === rowNama)
+    );
+  };
+
+  const handleDownloadKehadiranTemplate = () => {
+    if (siswaKelas.length === 0) {
+      setImportStatus({
+        type: 'error',
+        message: 'Belum ada peserta didik di kelas ini untuk dibuatkan template Excel.',
+      });
+      return;
+    }
+
+    const rows = siswaKelas.map((s) => {
+      const rec = db.kehadiranCatatan.find(
+        (k) =>
+          k.siswaId === s.id &&
+          k.kelasId === selectedKelasId &&
+          k.tahunAjaran === selectedTahunAjaran &&
+          k.semester === selectedSemester
+      );
+      return {
+        No: s.urut,
+        NIS: s.nis || '',
+        NISN: s.nisn || '',
+        'Nama Siswa': s.nama,
+        Sakit: rec?.sakit ?? 0,
+        Izin: rec?.izin ?? 0,
+        Alpa: rec?.tanpaKeterangan ?? 0,
+        'Catatan Wali Kelas': rec?.catatanWaliKelas ?? '',
+      };
+    });
+
+    const wsData = XLSX.utils.json_to_sheet(rows);
+    wsData['!cols'] = [
+      { wch: 5 },
+      { wch: 14 },
+      { wch: 15 },
+      { wch: 30 },
+      { wch: 9 },
+      { wch: 9 },
+      { wch: 9 },
+      { wch: 60 },
+    ];
+
+    const wsGuide = XLSX.utils.json_to_sheet([
+      { Kolom: 'Kelas', Keterangan: currentKelas?.nama || selectedKelasId },
+      { Kolom: 'Tahun Ajaran', Keterangan: selectedTahunAjaran },
+      { Kolom: 'Semester', Keterangan: selectedSemester },
+      {
+        Kolom: 'Petunjuk',
+        Keterangan:
+          'Isi angka jumlah hari pada kolom Sakit, Izin, Alpa, dan isi teks pada Catatan Wali Kelas. Jangan ubah NIS / NISN / Nama Siswa.',
+      },
+    ]);
+    wsGuide['!cols'] = [{ wch: 18 }, { wch: 75 }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, wsData, 'Kehadiran & Catatan');
+    XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk');
+
+    const safeKelas = (currentKelas?.nama || selectedKelasId).replace(/[^\w\-]+/g, '_');
+    const safeTa = selectedTahunAjaran.replace(/[\/\\]/g, '-');
+    const safeSem = selectedSemester.startsWith('1') ? 'Sem1' : 'Sem2';
+    XLSX.writeFile(wb, `Template_Kehadiran_${safeKelas}_${safeTa}_${safeSem}.xlsx`);
+    setImportStatus({
+      type: 'success',
+      message: `Template Excel Kehadiran & Catatan berhasil diunduh (${siswaKelas.length} siswa).`,
+    });
+  };
+
+  const handleImportKehadiranExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const data = new Uint8Array(evt.target?.result as ArrayBuffer);
+        const wb = XLSX.read(data, { type: 'array' });
+        const sheetName = wb.SheetNames[0];
+        if (!sheetName) {
+          setImportStatus({ type: 'error', message: 'File Excel kosong atau tidak memiliki sheet.' });
+          return;
+        }
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], {
+          defval: '',
+        });
+        if (rows.length === 0) {
+          setImportStatus({ type: 'error', message: 'Tidak ada baris data pada sheet pertama Excel.' });
+          return;
+        }
+
+        let matchedCount = 0;
+        updateDb((prev) => {
+          const nextList = [...prev.kehadiranCatatan];
+          rows.forEach((row) => {
+            const matchedSiswa = matchSiswaFromRow(row);
+            if (!matchedSiswa) return;
+            matchedCount++;
+
+            const existingIdx = nextList.findIndex(
+              (k) =>
+                k.siswaId === matchedSiswa.id &&
+                k.kelasId === selectedKelasId &&
+                k.tahunAjaran === selectedTahunAjaran &&
+                k.semester === selectedSemester
+            );
+            const base: KehadiranCatatanSiswa =
+              existingIdx >= 0
+                ? nextList[existingIdx]
+                : {
+                    id: `kh_${matchedSiswa.id}_${selectedKelasId}_${selectedTahunAjaran}_${selectedSemester}`,
+                    siswaId: matchedSiswa.id,
+                    kelasId: selectedKelasId,
+                    tahunAjaran: selectedTahunAjaran,
+                    semester: selectedSemester,
+                    sakit: 0,
+                    izin: 0,
+                    tanpaKeterangan: 0,
+                    catatanWaliKelas: '',
+                    statusNaikKelas: '',
+                  };
+
+            const parseDays = (raw: unknown, fallback: number) => {
+              if (raw === '' || raw === null || raw === undefined) return fallback;
+              const num = Number(String(raw).replace(/[^\d.-]/g, ''));
+              return Number.isFinite(num) && num >= 0 ? Math.round(num) : fallback;
+            };
+
+            const hasCatatan = Object.prototype.hasOwnProperty.call(row, 'Catatan Wali Kelas');
+            const updated: KehadiranCatatanSiswa = {
+              ...base,
+              sakit: parseDays(row['Sakit'], base.sakit),
+              izin: parseDays(row['Izin'], base.izin),
+              tanpaKeterangan: parseDays(
+                row['Alpa'] !== '' ? row['Alpa'] : row['Tanpa Keterangan'],
+                base.tanpaKeterangan
+              ),
+              catatanWaliKelas: hasCatatan
+                ? String(row['Catatan Wali Kelas'] ?? '')
+                : base.catatanWaliKelas,
+            };
+
+            if (existingIdx >= 0) {
+              nextList[existingIdx] = updated;
+            } else {
+              nextList.push(updated);
+            }
+          });
+          return { ...prev, kehadiranCatatan: nextList };
+        });
+
+        if (matchedCount === 0) {
+          setImportStatus({
+            type: 'error',
+            message:
+              'Tidak ada siswa yang cocok. Pastikan kolom NIS, NISN, atau Nama Siswa sesuai dengan kelas aktif.',
+          });
+        } else {
+          setImportStatus({
+            type: 'success',
+            message: `Berhasil mengimpor Kehadiran & Catatan untuk ${matchedCount} siswa dari "${file.name}".`,
+          });
+        }
+      } catch (err: any) {
+        setImportStatus({
+          type: 'error',
+          message: `Gagal membaca file Excel: ${err?.message || 'Format tidak valid.'}`,
+        });
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  const handleDownloadEkskulTemplate = () => {
+    if (siswaKelas.length === 0) {
+      setImportStatus({
+        type: 'error',
+        message: 'Belum ada peserta didik di kelas ini untuk dibuatkan template Excel.',
+      });
+      return;
+    }
+
+    const rows = siswaKelas.map((s) => {
+      const rec = db.nilaiEkskul.find(
+        (e) =>
+          e.siswaId === s.id &&
+          e.kelasId === selectedKelasId &&
+          e.tahunAjaran === selectedTahunAjaran &&
+          e.semester === selectedSemester
+      );
+      const rowObj: Record<string, string | number> = {
+        No: s.urut,
+        NIS: s.nis || '',
+        NISN: s.nisn || '',
+        'Nama Siswa': s.nama,
+      };
+      activeEkskuls.forEach((eks) => {
+        const diikuti = rec?.ekskulDiikuti?.[eks.id];
+        const teks = rec?.nilaiEkskul?.[eks.id] || '';
+        rowObj[eks.nama] = diikuti === false ? '' : teks;
+      });
+      return rowObj;
+    });
+
+    const wsData = XLSX.utils.json_to_sheet(rows);
+    wsData['!cols'] = [
+      { wch: 5 },
+      { wch: 14 },
+      { wch: 15 },
+      { wch: 30 },
+      ...activeEkskuls.map(() => ({ wch: 35 })),
+    ];
+
+    const wsGuide = XLSX.utils.json_to_sheet([
+      { Kolom: 'Kelas', Keterangan: currentKelas?.nama || selectedKelasId },
+      { Kolom: 'Tahun Ajaran', Keterangan: selectedTahunAjaran },
+      { Kolom: 'Semester', Keterangan: selectedSemester },
+      {
+        Kolom: 'Petunjuk',
+        Keterangan:
+          'Isi deskripsi/nilai pada kolom ekstrakurikuler yang diikuti siswa. Kosongkan sel atau isi "-" jika siswa tidak mengikuti ekstrakurikuler tersebut. Jangan ubah NIS / NISN / Nama Siswa.',
+      },
+      ...activeEkskuls.map((eks, idx) => ({
+        Kolom: `Urutan #${idx + 1}`,
+        Keterangan: eks.nama,
+      })),
+    ]);
+    wsGuide['!cols'] = [{ wch: 18 }, { wch: 75 }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, wsData, 'Penilaian Ekstrakurikuler');
+    XLSX.utils.book_append_sheet(wb, wsGuide, 'Petunjuk');
+
+    const safeKelas = (currentKelas?.nama || selectedKelasId).replace(/[^\w\-]+/g, '_');
+    const safeTa = selectedTahunAjaran.replace(/[\/\\]/g, '-');
+    const safeSem = selectedSemester.startsWith('1') ? 'Sem1' : 'Sem2';
+    XLSX.writeFile(wb, `Template_Ekstrakurikuler_${safeKelas}_${safeTa}_${safeSem}.xlsx`);
+    setImportStatus({
+      type: 'success',
+      message: `Template Excel Ekstrakurikuler berhasil diunduh (${siswaKelas.length} siswa).`,
+    });
+  };
+
+  const handleImportEkskulExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const data = new Uint8Array(evt.target?.result as ArrayBuffer);
+        const wb = XLSX.read(data, { type: 'array' });
+        const sheetName = wb.SheetNames[0];
+        if (!sheetName) {
+          setImportStatus({ type: 'error', message: 'File Excel kosong atau tidak memiliki sheet.' });
+          return;
+        }
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], {
+          defval: '',
+        });
+        if (rows.length === 0) {
+          setImportStatus({ type: 'error', message: 'Tidak ada baris data pada sheet pertama Excel.' });
+          return;
+        }
+
+        let matchedCount = 0;
+        updateDb((prev) => {
+          const nextList = [...prev.nilaiEkskul];
+          rows.forEach((row) => {
+            const matchedSiswa = matchSiswaFromRow(row);
+            if (!matchedSiswa) return;
+            matchedCount++;
+
+            const existingIdx = nextList.findIndex(
+              (item) =>
+                item.siswaId === matchedSiswa.id &&
+                item.kelasId === selectedKelasId &&
+                item.tahunAjaran === selectedTahunAjaran &&
+                item.semester === selectedSemester
+            );
+            const base: NilaiEkskulSiswa =
+              existingIdx >= 0
+                ? nextList[existingIdx]
+                : {
+                    id: `ne_${matchedSiswa.id}_${selectedKelasId}_${selectedTahunAjaran}_${selectedSemester}`,
+                    siswaId: matchedSiswa.id,
+                    kelasId: selectedKelasId,
+                    tahunAjaran: selectedTahunAjaran,
+                    semester: selectedSemester,
+                    nilaiEkskul: {},
+                    ekskulDiikuti: {},
+                  };
+
+            const nextNilai = { ...base.nilaiEkskul };
+            const nextDiikuti = { ...(base.ekskulDiikuti || {}) };
+
+            activeEkskuls.forEach((eks, idx) => {
+              const colKey = Object.prototype.hasOwnProperty.call(row, eks.nama)
+                ? eks.nama
+                : Object.prototype.hasOwnProperty.call(row, `#${idx + 1} ${eks.nama}`)
+                ? `#${idx + 1} ${eks.nama}`
+                : null;
+              if (!colKey) return;
+              const rawVal = String(row[colKey] ?? '').trim();
+              if (!rawVal || rawVal === '-') {
+                nextNilai[eks.id] = '';
+                nextDiikuti[eks.id] = false;
+              } else {
+                nextNilai[eks.id] = rawVal;
+                nextDiikuti[eks.id] = true;
+              }
+            });
+
+            const updated: NilaiEkskulSiswa = {
+              ...base,
+              nilaiEkskul: nextNilai,
+              ekskulDiikuti: nextDiikuti,
+            };
+
+            if (existingIdx >= 0) {
+              nextList[existingIdx] = updated;
+            } else {
+              nextList.push(updated);
+            }
+          });
+          return { ...prev, nilaiEkskul: nextList };
+        });
+
+        if (matchedCount === 0) {
+          setImportStatus({
+            type: 'error',
+            message:
+              'Tidak ada siswa yang cocok. Pastikan kolom NIS, NISN, atau Nama Siswa sesuai dengan kelas aktif.',
+          });
+        } else {
+          setImportStatus({
+            type: 'success',
+            message: `Berhasil mengimpor Penilaian Ekstrakurikuler untuk ${matchedCount} siswa dari "${file.name}".`,
+          });
+        }
+      } catch (err: any) {
+        setImportStatus({
+          type: 'error',
+          message: `Gagal membaca file Excel: ${err?.message || 'Format tidak valid.'}`,
+        });
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
   return (
     <div className="space-y-4">
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
@@ -351,6 +728,29 @@ export function EkskulAttendanceModule() {
 
         {subTab === 'kehadiran' && (
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={kehadiranExcelInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImportKehadiranExcel}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={handleDownloadKehadiranTemplate}
+              className="px-3 py-2 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+              title="Unduh template Excel Kehadiran & Catatan Wali Kelas"
+            >
+              <Download className="w-3.5 h-3.5" /> Template Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => kehadiranExcelInputRef.current?.click()}
+              className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+              title="Import Kehadiran & Catatan Wali Kelas dari file Excel"
+            >
+              <Upload className="w-3.5 h-3.5" /> Import Excel
+            </button>
             <button
               onClick={() => handleFillCatatanByNilai(false)}
               className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold flex items-center gap-1.5"
@@ -371,7 +771,30 @@ export function EkskulAttendanceModule() {
         )}
 
         {subTab === 'ekskul' && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={ekskulExcelInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImportEkskulExcel}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={handleDownloadEkskulTemplate}
+              className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg text-xs font-semibold flex items-center gap-1"
+              title="Unduh template Excel Penilaian Ekstrakurikuler"
+            >
+              <Download className="w-3.5 h-3.5" /> Template Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => ekskulExcelInputRef.current?.click()}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow-xs"
+              title="Import Penilaian Ekstrakurikuler dari file Excel"
+            >
+              <Upload className="w-3.5 h-3.5" /> Import Excel
+            </button>
             <input
               type="text"
               placeholder="Nama Ekstrakurikuler Baru..."
@@ -388,6 +811,32 @@ export function EkskulAttendanceModule() {
           </div>
         )}
       </div>
+
+      {importStatus && (
+        <div
+          className={`px-4 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+            importStatus.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          <div className="flex items-center gap-2 font-medium">
+            {importStatus.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            )}
+            <span>{importStatus.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportStatus(null)}
+            className="text-[11px] font-bold opacity-70 hover:opacity-100"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       {/* TAB KEHADIRAN & CATATAN WALI KELAS */}
       {subTab === 'kehadiran' && (
