@@ -144,11 +144,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       dbRef.current = next;
       setDb(next);
       scheduleCacheWrite(next, immediateCache);
-      // Pastikan currentUser ikut terbarui jika Admin mengubah hak akses / mapelnya
+      // Pastikan currentUser ikut terbarui jika Admin mengubah hak akses / mapelnya,
+      // atau otomatis dipulihkan bila tab di-reload dan data user baru masuk dari Spreadsheet
       setCurrentUser((prevUser) => {
-        if (!prevUser) return null;
-        const updatedUser = next.users.find((u) => u.id === prevUser.id);
-        return updatedUser || prevUser;
+        if (prevUser) {
+          const updatedUser =
+            next.users.find((u) => u.id === prevUser.id) ||
+            next.users.find(
+              (u) => u.username.trim().toLowerCase() === prevUser.username.trim().toLowerCase()
+            );
+          const resolved = updatedUser || prevUser;
+          try {
+            localStorage.setItem('eraport_auth_user_json', JSON.stringify(resolved));
+          } catch {}
+          return resolved;
+        }
+        try {
+          const savedUserId = localStorage.getItem('eraport_auth_user_id');
+          if (!savedUserId) return null;
+          const rawSaved = localStorage.getItem('eraport_auth_user_json');
+          const parsedSaved = rawSaved ? (JSON.parse(rawSaved) as User) : null;
+          const restored =
+            next.users.find((u) => u.id === savedUserId) ||
+            (parsedSaved
+              ? next.users.find(
+                  (u) =>
+                    u.username.trim().toLowerCase() ===
+                    parsedSaved.username.trim().toLowerCase()
+                ) || parsedSaved
+              : null);
+          if (restored) {
+            localStorage.setItem('eraport_auth_user_id', restored.id);
+            localStorage.setItem('eraport_auth_user_json', JSON.stringify(restored));
+          }
+          return restored;
+        } catch {
+          return null;
+        }
       });
     },
     [scheduleCacheWrite]
@@ -408,7 +440,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         const savedUserId = localStorage.getItem('eraport_auth_user_id');
         if (savedUserId) {
-          const foundUser = data.users.find((u) => u.id === savedUserId) || null;
+          let parsedSavedUser: User | null = null;
+          try {
+            const rawUser = localStorage.getItem('eraport_auth_user_json');
+            if (rawUser) parsedSavedUser = JSON.parse(rawUser) as User;
+          } catch {}
+          const foundUser =
+            data.users.find((u) => u.id === savedUserId) ||
+            (parsedSavedUser
+              ? data.users.find(
+                  (u) =>
+                    u.username.trim().toLowerCase() ===
+                    parsedSavedUser!.username.trim().toLowerCase()
+                ) || parsedSavedUser
+              : null);
           setCurrentUser(foundUser);
           const allowedKelas = getAllowedKelasForUser(data.kelasList, foundUser);
           if (foundUser?.role === 'wali_kelas' && foundUser.kelasId) {
@@ -966,7 +1011,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Password yang Anda masukkan salah.' };
       }
       setCurrentUser(found);
-      localStorage.setItem('eraport_auth_user_id', found.id);
+      try {
+        localStorage.setItem('eraport_auth_user_id', found.id);
+        localStorage.setItem('eraport_auth_user_json', JSON.stringify(found));
+      } catch {}
       const allowedKelas = getAllowedKelasForUser(dbRef.current.kelasList, found);
       if (found.role === 'wali_kelas' && found.kelasId) {
         setSelectedKelasId(found.kelasId);
@@ -982,7 +1030,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setCurrentUser(null);
-    localStorage.removeItem('eraport_auth_user_id');
+    try {
+      localStorage.removeItem('eraport_auth_user_id');
+      localStorage.removeItem('eraport_auth_user_json');
+    } catch {}
   }, []);
 
   return (
