@@ -226,7 +226,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       if (json?.ok) {
         inFlightSheetPatchRef.current = {};
-        if (json.db) {
+        if (
+          json.db &&
+          ((json.db.siswaList?.length || 0) > 0 || (dbRef.current.siswaList?.length || 0) === 0)
+        ) {
           const remaining = getAllLocalPendingPatch();
           const merged = isPatchEmpty(remaining)
             ? json.db
@@ -902,13 +905,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       persistPendingDbPatch(pendingDbPatchRef.current);
       persistPendingSheetPatch(pendingSheetPatchRef.current);
 
-      // 2. Simpan cepat ke server lokal/API (/api/db) dalam 250ms setelah berhenti mengetik
-      // (Jika server read-only seperti Vercel, langsung selesai instan 0ms tanpa spinner!)
-      if (serverReadOnlyRef.current) {
+      // 2. Jika Google Spreadsheet aktif (atau server read-only Vercel), langsung selesai instan 0ms di browser
+      // tanpa memanggil /api/db (mencegah container Vercel cold-start menimpa tampilan dengan data dummy!)
+      if (serverReadOnlyRef.current || Boolean(nextState.spreadsheetConfig?.webAppUrl)) {
         pendingDbPatchRef.current = {};
         persistPendingDbPatch({});
         const hasQueuedSheet =
-          Boolean(dbRef.current.spreadsheetConfig?.webAppUrl) &&
+          Boolean(nextState.spreadsheetConfig?.webAppUrl) &&
           !isPatchEmpty(pendingSheetPatchRef.current);
         const now = new Date();
         const timeStr = now.toLocaleTimeString('id-ID', {
@@ -957,13 +960,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             persistPendingDbPatch(pendingDbPatchRef.current);
             if (json.persisted === false) {
               serverReadOnlyRef.current = true;
-            } else if (json.db) {
-              // Gabungkan data server + antrean lokal (termasuk ketikan yang sedang menunggu sinkron ke Spreadsheet!)
-              const localPending = getAllLocalPendingPatch();
-              const merged = isPatchEmpty(localPending)
-                ? json.db
-                : applyDatabasePatch(json.db, localPending);
-              commitLocalDb(merged);
             }
           } else {
             inFlightDbPatchRef.current = {};
