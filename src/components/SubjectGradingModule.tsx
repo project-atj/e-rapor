@@ -317,7 +317,23 @@ export function SubjectGradingModule() {
   const handleImportExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !activeMapel) return;
+    if (!file) return;
+    if (!activeMapel) {
+      setImportStatus({
+        type: 'error',
+        message:
+          'Belum ada mata pelajaran yang dipilih/diampu. Jika data kelas & mapel belum termuat dari Spreadsheet, klik "Segarkan Nilai" terlebih dahulu.',
+      });
+      return;
+    }
+    if (siswaKelas.length === 0) {
+      setImportStatus({
+        type: 'error',
+        message:
+          'Belum ada data siswa di kelas ini. Klik "Segarkan Nilai" untuk memuat data siswa dari Spreadsheet terlebih dahulu.',
+      });
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (evt) => {
