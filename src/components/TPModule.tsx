@@ -8,7 +8,7 @@ import {
   getTPsForMapelAndClass,
 } from '@/lib/dbMerge';
 import { TujuanPembelajaran } from '@/lib/types';
-import { Copy, Info, ListChecks, Plus, Trash2 } from 'lucide-react';
+import { Copy, Info, ListChecks, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 
 export function TPModule() {
   const {
@@ -18,6 +18,9 @@ export function TPModule() {
     setSelectedKelasId,
     selectedSemester,
     currentUser,
+    hasPendingSync,
+    syncingSheets,
+    saveAndSyncNow,
   } = useApp();
 
   const availableMapels = filterActiveMapelsForUser(
@@ -33,7 +36,10 @@ export function TPModule() {
     availableMapels[0]?.id || 'mp_paibp'
   );
   const [newDeskripsi, setNewDeskripsi] = useState('');
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkText, setBulkText] = useState('');
   const [copySourceKelasId, setCopySourceKelasId] = useState<string>('');
+  const [copyTargetKelasId, setCopyTargetKelasId] = useState<string>('');
 
   useEffect(() => {
     if (availableMapels.length > 0 && !availableMapels.some((m) => m.id === selectedMapelId)) {
@@ -75,6 +81,81 @@ export function TPModule() {
       tpList: [...prev.tpList, newItem],
     }));
     setNewDeskripsi('');
+  };
+
+  const handleBulkAddTP = () => {
+    if (!activeMapel || !bulkText.trim()) return;
+    const lines = bulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    let nextNum =
+      tpForMapel.reduce((max, t) => {
+        const n = parseInt(t.kode.replace(/\D/g, ''), 10) || 0;
+        return n > max ? n : max;
+      }, 0) + 1;
+
+    const newItems: TujuanPembelajaran[] = lines.map((line, idx) => {
+      // Mendukung format "TP1 | deskripsi", "TP1: deskripsi", atau langsung deskripsi per baris
+      const match = line.match(/^(TP\s*\d+)\s*[:|\-–]\s*(.+)$/i);
+      const kode = match ? match[1].replace(/\s+/g, '').toUpperCase() : `TP${nextNum++}`;
+      const deskripsi = match ? match[2].trim() : line;
+      return {
+        id: `tp_${activeMapel.id}_${selectedKelasId}_${Date.now()}_${idx}`,
+        mapelId: activeMapel.id,
+        kelasId: selectedKelasId,
+        semester: selectedSemester,
+        kode,
+        deskripsi,
+      };
+    });
+
+    updateDb((prev) => ({
+      ...prev,
+      tpList: [...prev.tpList, ...newItems],
+    }));
+    setBulkText('');
+    setBulkMode(false);
+  };
+
+  const handleCopyToKelas = (targetKelasId: string) => {
+    if (!activeMapel || !targetKelasId || tpForMapel.length === 0) return;
+    const targetList = getTPsForMapelAndClass(db.tpList, activeMapel.id, targetKelasId);
+    const existingDescs = new Set(targetList.map((t) => t.deskripsi.trim().toLowerCase()));
+    const existingKodes = new Set(targetList.map((t) => t.kode.toUpperCase()));
+    let nextCounter =
+      targetList.reduce((max, t) => {
+        const n = parseInt(t.kode.replace(/\D/g, ''), 10) || 0;
+        return n > max ? n : max;
+      }, 0) + 1;
+
+    const clones: TujuanPembelajaran[] = tpForMapel
+      .filter((src) => !existingDescs.has(src.deskripsi.trim().toLowerCase()))
+      .map((src, idx) => {
+        let kode = src.kode;
+        if (existingKodes.has(kode.toUpperCase())) {
+          kode = `TP${nextCounter++}`;
+        }
+        existingKodes.add(kode.toUpperCase());
+        return {
+          id: `tp_${activeMapel.id}_${targetKelasId}_${Date.now()}_${idx}`,
+          mapelId: activeMapel.id,
+          kelasId: targetKelasId,
+          semester: selectedSemester,
+          kode,
+          deskripsi: src.deskripsi,
+        };
+      });
+
+    if (clones.length > 0) {
+      updateDb((prev) => ({
+        ...prev,
+        tpList: [...prev.tpList, ...clones],
+      }));
+    }
+    setCopyTargetKelasId('');
   };
 
   const handleUpdateTP = (id: string, patch: Partial<TujuanPembelajaran>) => {
@@ -163,35 +244,74 @@ export function TPModule() {
             </p>
           </div>
 
-          {otherKelasWithTPs.length > 0 && (
-            <div className="flex items-center gap-2">
-              <select
-                value={copySourceKelasId}
-                onChange={(e) => setCopySourceKelasId(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
-              >
-                <option value="">-- Salin TP dari kelas lain --</option>
-                {otherKelasWithTPs.map((k) => {
-                  const cnt = db.tpList.filter(
-                    (t) => t.mapelId === activeMapel?.id && t.kelasId === k.id
-                  ).length;
-                  return (
-                    <option key={k.id} value={k.id}>
-                      Kelas {k.nama} ({cnt} TP)
-                    </option>
-                  );
-                })}
-              </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasPendingSync && db.spreadsheetConfig?.webAppUrl && (
               <button
                 type="button"
-                disabled={!copySourceKelasId}
-                onClick={() => handleCopyFromKelas(copySourceKelasId)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                onClick={() => saveAndSyncNow()}
+                disabled={syncingSheets}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs disabled:opacity-50"
               >
-                <Copy className="w-3.5 h-3.5" /> Salin
+                <Save className="w-3.5 h-3.5" />
+                {syncingSheets ? 'Menyinkronkan...' : 'Simpan TP ke Spreadsheet'}
               </button>
-            </div>
-          )}
+            )}
+            {otherKelasWithTPs.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={copySourceKelasId}
+                  onChange={(e) => setCopySourceKelasId(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                >
+                  <option value="">-- Ambil TP dari kelas lain --</option>
+                  {otherKelasWithTPs.map((k) => {
+                    const cnt = db.tpList.filter(
+                      (t) => t.mapelId === activeMapel?.id && t.kelasId === k.id
+                    ).length;
+                    return (
+                      <option key={k.id} value={k.id}>
+                        Kelas {k.nama} ({cnt} TP)
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  type="button"
+                  disabled={!copySourceKelasId}
+                  onClick={() => handleCopyFromKelas(copySourceKelasId)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Ambil
+                </button>
+              </div>
+            )}
+            {tpForMapel.length > 0 && allowedKelasList.length > 1 && (
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={copyTargetKelasId}
+                  onChange={(e) => setCopyTargetKelasId(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-indigo-200 text-xs bg-indigo-50/60"
+                >
+                  <option value="">-- Salin TP ini ke kelas lain --</option>
+                  {allowedKelasList
+                    .filter((k) => k.id !== selectedKelasId)
+                    .map((k) => (
+                      <option key={k.id} value={k.id}>
+                        Ke Kelas {k.nama}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!copyTargetKelasId}
+                  onClick={() => handleCopyToKelas(copyTargetKelasId)}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Salin
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Pilihan Kelas Langsung */}
@@ -300,7 +420,44 @@ export function TPModule() {
           >
             <Plus className="w-4 h-4" /> Tambah {getNextTPKode(tpForMapel)}
           </button>
+          <button
+            type="button"
+            onClick={() => setBulkMode((v) => !v)}
+            className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+            title="Tempel (paste) banyak baris TP sekaligus dari Word / Excel / Silabus"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+            {bulkMode ? 'Tutup Input Massal' : 'Input Banyak TP Sekaligus'}
+          </button>
         </div>
+
+        {bulkMode && (
+          <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+            <div className="text-xs font-semibold text-indigo-950">
+              Tempel (Paste) Daftar TP Sekaligus — 1 baris = 1 Tujuan Pembelajaran
+            </div>
+            <textarea
+              rows={5}
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              placeholder={`Contoh:\nmemahami struktur teks laporan hasil observasi secara tepat\nmenganalisis kaidah kebahasaan teks eksposisi dengan kritis\nmenyajikan gagasan dalam bentuk teks anekdot`}
+              className="w-full p-2.5 rounded-lg border border-indigo-200 bg-white text-xs focus:ring-2 focus:ring-indigo-500 outline-none"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-indigo-800">
+                Kode TP otomatis melanjutkan ({getNextTPKode(tpForMapel)}, dst.) atau bisa diawali <code>TP1: ...</code>
+              </span>
+              <button
+                type="button"
+                onClick={handleBulkAddTP}
+                disabled={!bulkText.trim()}
+                className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold"
+              >
+                Tambahkan Semua Baris
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse">
