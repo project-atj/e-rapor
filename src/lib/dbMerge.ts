@@ -307,19 +307,21 @@ export function filterActiveMapelsForUser(
   jenjang: 'SD' | 'SMP' | 'SMA',
   user?: User | null
 ): MataPelajaran[] {
-  return mapelList
+  const activeForJenjang = mapelList
     .filter((m) => {
       if (!m.aktif) return false;
       if (m.jenjang && m.jenjang.length > 0 && !m.jenjang.includes(jenjang)) return false;
-
-      if (user && (user.role === 'guru_mapel' || user.role === 'wali_kelas')) {
-        if (user.mapelIds && user.mapelIds.length > 0) {
-          return user.mapelIds.includes(m.id);
-        }
-      }
       return true;
     })
     .sort((a, b) => a.urutan - b.urutan);
+
+  if (user && (user.role === 'guru_mapel' || user.role === 'wali_kelas')) {
+    if (user.mapelIds && user.mapelIds.length > 0) {
+      const matched = activeForJenjang.filter((m) => user.mapelIds!.includes(m.id));
+      if (matched.length > 0) return matched;
+    }
+  }
+  return activeForJenjang;
 }
 
 /**
