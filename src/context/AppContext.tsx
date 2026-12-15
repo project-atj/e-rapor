@@ -459,9 +459,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (foundUser?.role === 'wali_kelas' && foundUser.kelasId) {
             setSelectedKelasId(foundUser.kelasId);
           } else if (allowedKelas.length > 0) {
-            const defaultKls =
-              allowedKelas.find((k) => k.id === 'kls_5') || allowedKelas[0];
-            setSelectedKelasId(defaultKls.id);
+            setSelectedKelasId(allowedKelas[0].id);
           }
         }
 
@@ -497,18 +495,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
 
         // Jalankan sinkronisasi Google Spreadsheet di latar belakang setelah aplikasi sudah terbuka & siap dipakai!
-        if (data.spreadsheetConfig?.autoSync && data.spreadsheetConfig?.webAppUrl) {
+        // Selalu tarik data terbaru dari Spreadsheet lalu gabungkan perubahan lokal (pending) di atasnya
+        // agar perangkat baru / cache kosong tidak pernah terjebak di database awal (seed).
+        if (data.spreadsheetConfig?.webAppUrl && (data.spreadsheetConfig?.autoSync || (data.siswaList?.length || 0) === 0)) {
           setTimeout(async () => {
-            if (!isPatchEmpty(pendingSheetPatchRef.current)) {
-              await flushSheetPatchQueue();
-            } else {
-              try {
-                const pullJson = await pullSheetsDirectOrFallback(
-                  data.spreadsheetConfig?.webAppUrl || '',
-                  dbRef.current,
-                  true
-                );
-                if (pullJson.ok && pullJson.db) {
+            try {
+              const pullJson = await pullSheetsDirectOrFallback(
+                data.spreadsheetConfig?.webAppUrl || '',
+                dbRef.current,
+                Boolean(data.spreadsheetConfig?.autoSync)
+              );
+              if (pullJson.ok && pullJson.db) {
                   const localPending = getAllLocalPendingPatch();
                   let remoteWithLocal = isPatchEmpty(localPending)
                     ? (pullJson.db as AppDatabase)
@@ -566,7 +563,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               } catch {
                 setLastSaved('Koneksi Spreadsheet tertunda');
               }
-            }
           }, 150);
         }
       } catch (e) {
