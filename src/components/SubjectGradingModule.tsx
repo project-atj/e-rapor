@@ -761,6 +761,21 @@ export function SubjectGradingModule() {
           )}
 
         {/* Mapel Tabs */}
+        {availableMapels.length === 0 ? (
+          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Belum ada mata pelajaran aktif yang termuat untuk akun ini. Silakan muat ulang data dari Google Spreadsheet.
+            </span>
+            <button
+              type="button"
+              onClick={() => syncLatestData()}
+              disabled={syncingSheets}
+              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold disabled:opacity-50"
+            >
+              {syncingSheets ? 'Memuat...' : 'Muat Data Mapel'}
+            </button>
+          </div>
+        ) : (
         <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
           {availableMapels.map((m) => {
             const isPilihan = m.kelompok === 'Pilihan';
@@ -804,6 +819,7 @@ export function SubjectGradingModule() {
             );
           })}
         </div>
+        )}
 
         {/* Toggle Filter Kolom agar tabel nyaman dilihat */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
