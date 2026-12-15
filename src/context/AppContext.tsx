@@ -211,8 +211,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const patchToSend = pendingSheetPatchRef.current;
     pendingSheetPatchRef.current = {};
     inFlightSheetPatchRef.current = patchToSend;
+    persistPendingSheetPatch({});
     sheetPushInFlightRef.current = true;
     setSyncingSheets(true);
+    setLastSaved('Mengirim ke Spreadsheet...');
 
     try {
       const json = await pushSheetsDirectOrFallback({
@@ -289,10 +291,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setHasPendingSync(false);
       return { ok: true, message: 'Semua data sudah tersinkron dengan Google Spreadsheet.' };
     }
-    const ok = await flushSheetPatchQueue(true);
-    return ok
-      ? { ok: true, message: 'Perubahan berhasil disimpan & disinkronkan ke Google Spreadsheet!' }
-      : { ok: false, message: 'Gagal menyinkronkan ke Spreadsheet. Perubahan tetap aman di browser.' };
+    // Jalankan sinkronisasi di latar belakang agar guru bisa langsung lanjut tanpa menunggu
+    void flushSheetPatchQueue(true);
+    return {
+      ok: true,
+      message: 'Menyimpan & menyinkronkan ke Google Spreadsheet di latar belakang...',
+    };
   }, [flushSheetPatchQueue, persistPendingSheetPatch]);
 
   // Flush cache saat halaman ditutup & beri peringatan jika masih ada perubahan belum tersinkron ke Spreadsheet
@@ -424,6 +428,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             pendingSheetPatchRef.current,
             savedPendingSheetPatch
           );
+        }
+
+        // Jika perangkat baru / cache kosong (siswaList masih 0) dan Spreadsheet terkonfigurasi,
+        // tarik data Spreadsheet SEBELUM membuka tampilan utama agar data bawaan (seed) tidak pernah muncul!
+        if ((data.siswaList?.length || 0) === 0 && data.spreadsheetConfig?.webAppUrl) {
+          try {
+            const pullJson = await pullSheetsDirectOrFallback(
+              data.spreadsheetConfig.webAppUrl,
+              data,
+              Boolean(data.spreadsheetConfig.autoSync)
+            );
+            if (pullJson.ok && pullJson.db) {
+              const localPending = getAllLocalPendingPatch();
+              data = isPatchEmpty(localPending)
+                ? (pullJson.db as AppDatabase)
+                : applyDatabasePatch(pullJson.db as AppDatabase, localPending);
+              setLastSaved('Tersinkron dari Spreadsheet');
+            }
+          } catch {}
         }
 
         dbRef.current = data;
@@ -880,7 +903,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       persistPendingSheetPatch(pendingSheetPatchRef.current);
 
       // 2. Simpan cepat ke server lokal/API (/api/db) dalam 250ms setelah berhenti mengetik
-      // (Jika server read-only seperti Vercel, lewati /api/db agar hemat Fast Origin Transfer)
+      // (Jika server read-only seperti Vercel, langsung selesai instan 0ms tanpa spinner!)
+      if (serverReadOnlyRef.current) {
+        pendingDbPatchRef.current = {};
+        persistPendingDbPatch({});
+        const hasQueuedSheet =
+          Boolean(dbRef.current.spreadsheetConfig?.webAppUrl) &&
+          !isPatchEmpty(pendingSheetPatchRef.current);
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        setLastSaved(
+          hasQueuedSheet ? `Tersimpan lokal (${timeStr}) • Belum Sinkron` : `Tersimpan (${timeStr})`
+        );
+        return;
+      }
       if (dbFlushTimerRef.current) {
         clearTimeout(dbFlushTimerRef.current);
       }
