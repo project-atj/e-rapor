@@ -13,6 +13,8 @@ import {
 
 export interface DatabasePatch {
   changedSections?: Partial<AppDatabase>;
+  upsertTpList?: TujuanPembelajaran[];
+  deleteTpIds?: string[];
   upsertKokurikulerConfigs?: KegiatanKokurikuler[];
   upsertNilaiMapel?: NilaiMapelSiswa[];
   upsertNilaiKokurikuler?: NilaiKokurikulerSiswa[];
@@ -28,7 +30,6 @@ const SECTION_KEYS: (keyof AppDatabase)[] = [
   'kktpList',
   'scoreColumns',
   'mapelList',
-  'tpList',
   'dplReference',
   'ekskulList',
   'siswaList',
@@ -98,6 +99,20 @@ export function extractDatabasePatch(prev: AppDatabase, next: AppDatabase): Data
     patch.changedSections = changedSections;
   }
 
+  if (prev.tpList !== next.tpList) {
+    const prevById = new Map<string, TujuanPembelajaran>();
+    prev.tpList.forEach((t) => prevById.set(t.id, t));
+    const nextIds = new Set(next.tpList.map((t) => t.id));
+    const changed = next.tpList.filter((t) => prevById.get(t.id) !== t);
+    const deleted = prev.tpList.filter((t) => !nextIds.has(t.id)).map((t) => t.id);
+    if (changed.length > 0) {
+      patch.upsertTpList = changed;
+    }
+    if (deleted.length > 0) {
+      patch.deleteTpIds = deleted;
+    }
+  }
+
   if (prev.nilaiMapel !== next.nilaiMapel) {
     const prevByKey = new Map<string, NilaiMapelSiswa>();
     prev.nilaiMapel.forEach((r) => prevByKey.set(nilaiMapelKey(r), r));
@@ -162,6 +177,26 @@ export function mergeDatabasePatches(a: DatabasePatch, b: DatabasePatch): Databa
     };
   }
 
+  if (a.upsertTpList || b.upsertTpList) {
+    const bDeleted = new Set(b.deleteTpIds || []);
+    const baseUpserts = (a.upsertTpList || []).filter((t) => !bDeleted.has(t.id));
+    const mergedUpserts = mergeByKey(baseUpserts, b.upsertTpList, (t) => t.id);
+    if (mergedUpserts.length > 0) {
+      merged.upsertTpList = mergedUpserts;
+    }
+  }
+
+  if (a.deleteTpIds || b.deleteTpIds) {
+    const bUpsertIds = new Set((b.upsertTpList || []).map((t) => t.id));
+    const delSet = new Set<string>([
+      ...(a.deleteTpIds || []).filter((id) => !bUpsertIds.has(id)),
+      ...(b.deleteTpIds || []),
+    ]);
+    if (delSet.size > 0) {
+      merged.deleteTpIds = Array.from(delSet);
+    }
+  }
+
   if (a.upsertKokurikulerConfigs || b.upsertKokurikulerConfigs) {
     merged.upsertKokurikulerConfigs = mergeByKey(
       a.upsertKokurikulerConfigs || [],
@@ -204,6 +239,8 @@ export function mergeDatabasePatches(a: DatabasePatch, b: DatabasePatch): Databa
 export function isPatchEmpty(patch: DatabasePatch): boolean {
   return (
     (!patch.changedSections || Object.keys(patch.changedSections).length === 0) &&
+    (!patch.upsertTpList || patch.upsertTpList.length === 0) &&
+    (!patch.deleteTpIds || patch.deleteTpIds.length === 0) &&
     (!patch.upsertKokurikulerConfigs || patch.upsertKokurikulerConfigs.length === 0) &&
     (!patch.upsertNilaiMapel || patch.upsertNilaiMapel.length === 0) &&
     (!patch.upsertNilaiKokurikuler || patch.upsertNilaiKokurikuler.length === 0) &&
@@ -222,6 +259,14 @@ export function applyDatabasePatch(baseDb: AppDatabase, patch?: DatabasePatch | 
     ...baseDb,
     ...(patch.changedSections || {}),
   };
+
+  if (patch.deleteTpIds && patch.deleteTpIds.length > 0) {
+    const delSet = new Set(patch.deleteTpIds);
+    next.tpList = (next.tpList || []).filter((t) => !delSet.has(t.id));
+  }
+  if (patch.upsertTpList && patch.upsertTpList.length > 0) {
+    next.tpList = mergeByKey(next.tpList || [], patch.upsertTpList, (t) => t.id);
+  }
 
   if (patch.upsertKokurikulerConfigs && patch.upsertKokurikulerConfigs.length > 0) {
     next.kokurikulerConfigs = mergeByKey(
