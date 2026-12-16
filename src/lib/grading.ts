@@ -44,6 +44,8 @@ export interface CalculatedSubjectGrade {
   tpMinKode: string | null;
   tpMaxScore: number | null;
   tpMinScore: number | null;
+  tpMaxDeskripsi?: string | null;
+  tpMinDeskripsi?: string | null;
 }
 
 /**
@@ -104,6 +106,8 @@ export function calculateSubjectGrade(
       tpMinKode: null,
       tpMaxScore: null,
       tpMinScore: null,
+      tpMaxDeskripsi: null,
+      tpMinDeskripsi: null,
     };
   }
 
@@ -187,29 +191,38 @@ export function calculateSubjectGrade(
   }
 
   let capaianTertinggi = '';
+  let resolvedMaxDesc: string | null = null;
   if (nilaiRecord.deskripsiTertinggiManual?.trim()) {
     capaianTertinggi = nilaiRecord.deskripsiTertinggiManual.trim();
+    resolvedMaxDesc = capaianTertinggi;
   } else if (tpMax) {
     const kktpMax = getPredikatKKTP(tpMax.score, kktpList);
     capaianTertinggi = `${kktpMax.awalanDeskripsi}${tpMax.deskripsi}`;
+    resolvedMaxDesc = tpMax.deskripsi;
   } else if (nilaiAkhir !== null && tpForMapel.length > 0) {
     // Fallback if teacher only entered Harian/Praktik/ASTS/ASAS without TP scores: use TP1
     const kktp = getPredikatKKTP(nilaiAkhir, kktpList);
     capaianTertinggi = `${kktp.awalanDeskripsi}${tpForMapel[0].deskripsi}`;
+    resolvedMaxDesc = tpForMapel[0].deskripsi;
   }
 
   let capaianTerendah = '';
+  let resolvedMinDesc: string | null = null;
   if (nilaiRecord.deskripsiTerendahManual?.trim()) {
     capaianTerendah = nilaiRecord.deskripsiTerendahManual.trim();
+    resolvedMinDesc = capaianTerendah;
   } else if (tpMin) {
     const kktpMin = getPredikatKKTP(tpMin.score, kktpList);
     capaianTerendah = `${kktpMin.awalanDeskripsi}${tpMin.deskripsi}`;
+    resolvedMinDesc = tpMin.deskripsi;
   } else if (nilaiAkhir !== null && tpForMapel.length > 1) {
     const kktp = getPredikatKKTP(nilaiAkhir, kktpList);
     capaianTerendah = `${kktp.awalanDeskripsi}${tpForMapel[1].deskripsi}`;
+    resolvedMinDesc = tpForMapel[1].deskripsi;
   } else if (nilaiAkhir !== null && tpForMapel.length === 1) {
     const kktp = getPredikatKKTP(nilaiAkhir, kktpList);
     capaianTerendah = `${kktp.awalanDeskripsi}${tpForMapel[0].deskripsi}`;
+    resolvedMinDesc = tpForMapel[0].deskripsi;
   }
 
   // Tambahkan sapaan + nama siswa pada deskripsi otomatis (deskripsi manual tidak diubah)
@@ -237,6 +250,8 @@ export function calculateSubjectGrade(
     tpMinKode: tpMin?.kode ?? null,
     tpMaxScore: tpMax?.score ?? null,
     tpMinScore: tpMin?.score ?? null,
+    tpMaxDeskripsi: resolvedMaxDesc,
+    tpMinDeskripsi: resolvedMinDesc,
   };
 }
 
@@ -470,17 +485,56 @@ export function buildRaporSubjectRows(params: {
       const sum = filledCalcs.reduce((acc, item) => acc + item.score, 0);
       nilaiAkhir = Math.round(sum / filledCalcs.length);
 
-      const sortedDesc = [...filledCalcs].sort((a, b) => b.score - a.score);
-      const bestWithDesc =
-        sortedDesc.find((item) => item.calc.capaianTertinggi.trim().length > 0) || sortedDesc[0];
-      const worstWithDesc =
-        [...sortedDesc]
-          .reverse()
-          .find((item) => item.calc.capaianTerendah.trim().length > 0) ||
-        sortedDesc[sortedDesc.length - 1];
+      const joinTPs = (descs: string[]): string => {
+        const cleaned = descs
+          .map((d) => d.trim().replace(/[.;]+$/, ''))
+          .filter(Boolean)
+          .map((d) => d.charAt(0).toLowerCase() + d.slice(1));
+        if (cleaned.length === 0) return '';
+        if (cleaned.length === 1) return `${cleaned[0]}.`;
+        const head = cleaned.slice(0, -1).join('; ');
+        return `${head}; serta ${cleaned[cleaned.length - 1]}.`;
+      };
 
-      capaianTertinggi = bestWithDesc?.calc.capaianTertinggi || '';
-      capaianTerendah = worstWithDesc?.calc.capaianTerendah || '';
+      const kktpMerged = getPredikatKKTP(nilaiAkhir, db.kktpList);
+      const personalization = {
+        namaSiswa: siswa.nama,
+        sapaan: db.school.sapaanDeskripsi,
+      };
+
+      const maxTPDescs = filledCalcs
+        .map((item) => item.calc.tpMaxDeskripsi?.trim() || '')
+        .filter(Boolean);
+      const minTPDescs = filledCalcs
+        .map((item) => item.calc.tpMinDeskripsi?.trim() || '')
+        .filter(Boolean);
+
+      if (maxTPDescs.length > 0) {
+        capaianTertinggi = personalizeCapaian(
+          `${kktpMerged.awalanDeskripsi}${joinTPs(maxTPDescs)}`,
+          personalization
+        );
+      } else {
+        const sortedDesc = [...filledCalcs].sort((a, b) => b.score - a.score);
+        const bestWithDesc =
+          sortedDesc.find((item) => item.calc.capaianTertinggi.trim().length > 0) || sortedDesc[0];
+        capaianTertinggi = bestWithDesc?.calc.capaianTertinggi || '';
+      }
+
+      if (minTPDescs.length > 0) {
+        capaianTerendah = personalizeCapaian(
+          `${kktpMerged.awalanDeskripsi}${joinTPs(minTPDescs)}`,
+          personalization
+        );
+      } else {
+        const sortedDesc = [...filledCalcs].sort((a, b) => b.score - a.score);
+        const worstWithDesc =
+          [...sortedDesc]
+            .reverse()
+            .find((item) => item.calc.capaianTerendah.trim().length > 0) ||
+          sortedDesc[sortedDesc.length - 1];
+        capaianTerendah = worstWithDesc?.calc.capaianTerendah || '';
+      }
     }
 
     rows.push({
