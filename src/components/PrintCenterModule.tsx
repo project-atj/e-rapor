@@ -95,6 +95,16 @@ export function PrintCenterModule() {
   const [docType, setDocType] = useState<PrintDocType>('rapor');
   const [printMode, setPrintMode] = useState<'single' | 'all'>('single');
   const [printFont, setPrintFont] = useState<PrintFontFamily>('times');
+  const [raporFontSize, setRaporFontSize] = useState<number>(() => {
+    if (typeof window === 'undefined') return 9;
+    const saved = Number(localStorage.getItem('eraport_rapor_font_size'));
+    return Number.isFinite(saved) && saved >= 7 && saved <= 14 ? saved : 9;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('eraport_rapor_font_size', String(raporFontSize));
+    } catch {}
+  }, [raporFontSize]);
   const [selectedSiswaId, setSelectedSiswaId] = useState<string>(
     siswaKelas[0]?.id || 'sis_1'
   );
@@ -274,6 +284,43 @@ export function PrintCenterModule() {
                 <option value="calibri">Calibri</option>
               </select>
             </div>
+
+            {/* Ukuran Font Khusus Rapor Hasil Belajar */}
+            {docType === 'rapor' && (
+              <div
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs"
+                title="Atur ukuran huruf (pt) pada Rapor Hasil Belajar"
+              >
+                <span className="text-slate-600 font-medium">Ukuran:</span>
+                <button
+                  type="button"
+                  onClick={() => setRaporFontSize((v) => Math.max(7, Math.round((v - 0.5) * 10) / 10))}
+                  className="w-5 h-5 rounded bg-white border border-slate-300 hover:bg-slate-200 font-bold text-slate-700 leading-none"
+                  title="Perkecil ukuran font"
+                >
+                  -
+                </button>
+                <select
+                  value={raporFontSize}
+                  onChange={(e) => setRaporFontSize(Number(e.target.value))}
+                  className="bg-transparent font-bold text-slate-800 outline-none cursor-pointer"
+                >
+                  {[7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 13, 14].map((sz) => (
+                    <option key={sz} value={sz}>
+                      {sz} pt
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setRaporFontSize((v) => Math.min(14, Math.round((v + 0.5) * 10) / 10))}
+                  className="w-5 h-5 rounded bg-white border border-slate-300 hover:bg-slate-200 font-bold text-slate-700 leading-none"
+                  title="Perbesar ukuran font"
+                >
+                  +
+                </button>
+              </div>
+            )}
 
             {/* Mode Single vs Bulk 1 Kelas */}
             {docType !== 'penerimaan' && docType !== 'label' && (
@@ -707,12 +754,13 @@ export function PrintCenterModule() {
             return (
               <div
                 key={siswa.id}
-                className={`bg-white mx-auto max-w-[210mm] p-8 md:p-10 border border-slate-300 shadow-md print:shadow-none print:border-0 print:px-[18mm] print:py-0 text-black ${
+                style={{ fontSize: `${raporFontSize}pt` }}
+                className={`bg-white mx-auto max-w-[210mm] p-8 md:p-10 border border-slate-300 shadow-md print:shadow-none print:border-0 print:px-[18mm] print:py-0 text-black leading-snug ${
                   sIdx < targetStudents.length - 1 ? 'page-break' : ''
                 }`}
               >
                 {/* Judul Rapor & Identitas + Tabel Nilai (top-level table agar tidak terpotong di Chrome multi-halaman) */}
-                <table className="w-full text-xs border-collapse mb-5">
+                <table className="w-full text-[1em] border-collapse mb-5">
                   <thead>
                     <tr className="hidden print:table-row">
                       <th colSpan={4} className="h-[20mm] p-0 border-0 bg-white"></th>
@@ -728,14 +776,14 @@ export function PrintCenterModule() {
                       <td colSpan={4} className="p-0 border-0">
                         {/* Judul Rapor */}
                         <div className="text-center mb-5">
-                          <h1 className="text-base font-bold uppercase tracking-wide">
+                          <h1 className="text-[1.33em] font-bold uppercase tracking-wide">
                             LAPORAN HASIL BELAJAR MURID
                           </h1>
-                          <h2 className="text-base font-bold uppercase tracking-wide">(RAPOR)</h2>
+                          <h2 className="text-[1.33em] font-bold uppercase tracking-wide">(RAPOR)</h2>
                         </div>
 
                         {/* Header Identitas Murid & Kelas (2 Kolom sesuai Sheet Cetak Rapor) */}
-                        <div className="grid grid-cols-12 gap-2 text-xs mb-4 pb-3 border-b-2 border-black">
+                        <div className="grid grid-cols-12 gap-2 text-[1em] mb-4 pb-3 border-b-2 border-black">
                           <div className="col-span-7 space-y-1">
                             <div className="grid grid-cols-12">
                               <span className="col-span-4">Nama Murid</span>
@@ -821,7 +869,7 @@ export function PrintCenterModule() {
                             </td>
                             <td
                               rowSpan={sameDesc ? 1 : 2}
-                              className="border border-black p-2 text-center align-middle font-bold text-sm"
+                              className="border border-black p-2 text-center align-middle font-bold text-[1.15em]"
                             >
                               {row.nilaiAkhir ?? '-'}
                             </td>
@@ -846,7 +894,7 @@ export function PrintCenterModule() {
                       <td colSpan={4} className="p-0 border-0">
                         {/* Bagian Kokurikuler (Sesuai Sheet Cetak Rapor baris 43-47) */}
                         <div className="mb-5 avoid-break">
-                  <table className="w-full text-xs border-collapse border border-black">
+                  <table className="w-full text-[1em] border-collapse border border-black">
                     <thead>
                       <tr className="bg-slate-100 font-bold">
                         <th className="border border-black p-2 text-left">Kokurikuler</th>
@@ -871,7 +919,7 @@ export function PrintCenterModule() {
                     <tr>
                       <td colSpan={4} className="p-0 border-0">
                 <div className="mb-5 avoid-break">
-                  <table className="w-full text-xs border-collapse border border-black">
+                  <table className="w-full text-[1em] border-collapse border border-black">
                     <thead>
                       <tr className="bg-slate-100 font-bold">
                         <th className="border border-black p-2 w-10 text-center">No.</th>
@@ -920,7 +968,7 @@ export function PrintCenterModule() {
                       <td colSpan={4} className="p-0 border-0">
                 <div className="grid grid-cols-12 gap-4 mb-5 avoid-break">
                   <div className="col-span-5">
-                    <table className="w-full text-xs border-collapse border border-black">
+                    <table className="w-full text-[1em] border-collapse border border-black">
                       <thead>
                         <tr className="bg-slate-100 font-bold">
                           <th colSpan={2} className="border border-black p-2 text-center">
@@ -952,7 +1000,7 @@ export function PrintCenterModule() {
                   </div>
 
                   <div className="col-span-7">
-                    <table className="w-full h-full text-xs border-collapse border border-black">
+                    <table className="w-full h-full text-[1em] border-collapse border border-black">
                       <thead>
                         <tr className="bg-slate-100 font-bold">
                           <th className="border border-black p-2 text-center">
@@ -978,7 +1026,7 @@ export function PrintCenterModule() {
                     <tr>
                       <td colSpan={4} className="p-0 border-0">
                 <div className="mb-6 avoid-break">
-                  <table className="w-full text-xs border-collapse border border-black">
+                  <table className="w-full text-[1em] border-collapse border border-black">
                     <thead>
                       <tr className="bg-slate-100 font-bold">
                         <th className="border border-black p-2 text-center">
@@ -999,7 +1047,7 @@ export function PrintCenterModule() {
                     </tr>
                     <tr>
                       <td colSpan={4} className="p-0 border-0">
-                <div className="text-xs avoid-break space-y-6">
+                <div className="text-[1em] avoid-break space-y-6">
                   <div className="grid grid-cols-2">
                     <div className="text-center">
                       <p className="invisible" aria-hidden="true">
@@ -1050,7 +1098,7 @@ export function PrintCenterModule() {
           targetStudents.map((siswa, sIdx) => (
               <div
               key={siswa.id}
-              className={`bg-white mx-auto max-w-[210mm] min-h-[285mm] p-12 border-4 border-double border-slate-800 shadow-md print:shadow-none print:px-[18mm] print:py-[20mm] flex flex-col justify-between text-center text-black ${
+              className={`bg-white mx-auto max-w-[210mm] min-h-[285mm] p-12 shadow-md print:shadow-none print:px-[18mm] print:py-[20mm] flex flex-col justify-between text-center text-black ${
                 sIdx < targetStudents.length - 1 ? 'page-break' : ''
               }`}
             >
@@ -1060,11 +1108,11 @@ export function PrintCenterModule() {
                   <img
                     src={db.school.logoSekolah}
                     alt="Logo Sekolah"
-                    className="w-28 h-28 mx-auto object-contain"
+                    className="w-44 h-44 mx-auto object-contain"
                   />
                 ) : (
-                  <div className="w-28 h-28 mx-auto rounded-full border-2 border-slate-800 flex items-center justify-center bg-slate-50">
-                    <BookOpen className="w-14 h-14 text-slate-800" />
+                  <div className="w-44 h-44 mx-auto rounded-full border-2 border-slate-800 flex items-center justify-center bg-slate-50">
+                    <BookOpen className="w-20 h-20 text-slate-800" />
                   </div>
                 )}
 
@@ -1098,12 +1146,12 @@ export function PrintCenterModule() {
                 </div>
               </div>
 
-              <div className="pb-6 space-y-1">
-                <p className="text-base font-bold uppercase">{db.school.namaSekolah}</p>
-                <p className="text-sm font-bold uppercase tracking-wide pt-4">
+              <div className="pb-6 space-y-1.5">
+                <p className="text-2xl font-bold uppercase tracking-wide">{db.school.namaSekolah}</p>
+                <p className="text-lg font-bold uppercase tracking-wide pt-4">
                   KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH
                 </p>
-                <p className="text-sm font-bold uppercase tracking-wide">REPUBLIK INDONESIA</p>
+                <p className="text-lg font-bold uppercase tracking-wide">REPUBLIK INDONESIA</p>
               </div>
             </div>
           ))}
@@ -1250,7 +1298,7 @@ export function PrintCenterModule() {
                 </p>
               </div>
 
-              <table className="w-full text-xs border-collapse border border-black">
+              <table className="w-full text-[1em] border-collapse border border-black">
                 <thead>
                   <tr className="bg-slate-100 font-bold text-center">
                     <th colSpan={4} className="border border-black p-2">
@@ -1304,7 +1352,7 @@ export function PrintCenterModule() {
               </h3>
             </div>
 
-            <table className="w-full text-xs border-collapse border border-black">
+            <table className="w-full text-[1em] border-collapse border border-black">
               <thead>
                 <tr className="bg-slate-100 font-bold text-center">
                   <th className="border border-black p-2 w-10">No</th>
