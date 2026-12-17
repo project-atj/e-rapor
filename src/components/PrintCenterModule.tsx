@@ -1171,15 +1171,15 @@ export function PrintCenterModule() {
           targetStudents.map((siswa, sIdx) => (
             <div
               key={siswa.id}
-              className={`bg-white mx-auto max-w-[210mm] min-h-[294mm] print:h-[294mm] p-10 border border-slate-300 shadow-md print:shadow-none print:border-0 print:px-[18mm] print:py-[15mm] text-black flex flex-col justify-between overflow-hidden ${
+              className={`bg-white mx-auto max-w-[210mm] p-8 border border-slate-300 shadow-md print:shadow-none print:border-0 print:px-[18mm] print:py-[12mm] text-black ${
                 sIdx < targetStudents.length - 1 ? 'page-break' : ''
               }`}
             >
               {/* Bagian Atas: Identitas Sekolah */}
               <div>
-                <div className="text-center mb-3">
-                  <h1 className="text-[15px] font-bold uppercase leading-tight">RAPOR</h1>
-                  <h2 className="text-[15px] font-bold uppercase leading-tight">
+                <div className="text-center mb-2.5">
+                  <h1 className="text-sm font-bold uppercase leading-tight">RAPOR</h1>
+                  <h2 className="text-sm font-bold uppercase leading-tight">
                     {db.school.jenjang === 'SD'
                       ? 'SEKOLAH DASAR (SD)'
                       : db.school.jenjang === 'SMP'
@@ -1188,7 +1188,7 @@ export function PrintCenterModule() {
                   </h2>
                 </div>
 
-                <div className="space-y-[3px] text-[11px] leading-[1.35]">
+                <div className="space-y-[2px] text-[10.5px] leading-[1.3]">
                   {[
                     ['Nama Sekolah', db.school.namaSekolah],
                     ['NPSN', db.school.npsn],
@@ -1205,7 +1205,7 @@ export function PrintCenterModule() {
                     ['E-mail', db.school.email],
                   ].map(([label, val]) => (
                     <div key={label} className="flex items-baseline">
-                      <span className="w-[195px] shrink-0 font-medium">{label}</span>
+                      <span className="w-[190px] shrink-0 font-medium">{label}</span>
                       <span className="w-3 text-center shrink-0">:</span>
                       <span className="flex-1">{val}</span>
                     </div>
@@ -1213,15 +1213,15 @@ export function PrintCenterModule() {
                 </div>
               </div>
 
-              <hr className="border-black my-2" />
+              <hr className="border-black my-2.5" />
 
               {/* Bagian Bawah: Keterangan Diri Murid (18 Poin sesuai Sheet Identitas Rapor) */}
               <div>
-                <h2 className="text-center text-[15px] font-bold uppercase mb-2.5">
+                <h2 className="text-center text-sm font-bold uppercase mb-2">
                   KETERANGAN DIRI MURID
                 </h2>
 
-                <div className="space-y-[3px] text-[11px] leading-[1.35]">
+                <div className="space-y-[2px] text-[10.5px] leading-[1.3]">
                   {[
                     ['1.', 'Nama Peserta Didik (Lengkap)', siswa.nama],
                     ['2.', 'Nomor Induk / NISN', `${siswa.nis} / ${siswa.nisn}`],
@@ -1264,7 +1264,7 @@ export function PrintCenterModule() {
                   ].map(([no, label, val], idx) => (
                     <div key={idx} className="flex items-baseline">
                       <span className="w-6 shrink-0">{no}</span>
-                      <span className="w-[171px] shrink-0">{label}</span>
+                      <span className="w-[166px] shrink-0">{label}</span>
                       <span className="w-3 text-center shrink-0">{val !== '' ? ':' : ''}</span>
                       <span className="flex-1 font-medium">{val}</span>
                     </div>
@@ -1273,9 +1273,9 @@ export function PrintCenterModule() {
               </div>
 
               {/* Pas Foto 3x4 & Tanda Tangan Kepala Sekolah */}
-              <div className="grid grid-cols-12 pt-3 items-end text-[11px] avoid-break">
+              <div className="grid grid-cols-12 pt-5 items-end text-[11px] avoid-break">
                 <div className="col-span-5 flex justify-center">
-                  <div className="w-24 h-32 border border-black flex items-center justify-center text-center text-[10px] text-slate-500">
+                  <div className="w-24 h-28 border border-black flex items-center justify-center text-center text-[10px] text-slate-500">
                     Pas Foto
                     <br />3 x 4
                   </div>
@@ -1284,7 +1284,7 @@ export function PrintCenterModule() {
                   <p>
                     {db.school.kabupaten}, {formatIndonesianDate(db.school.tanggalMasuk)}
                   </p>
-                  <p className="mb-12">Kepala Sekolah,</p>
+                  <p className="mb-10">Kepala Sekolah,</p>
                   <p className="font-bold underline">{db.school.kepalaSekolah}</p>
                   <p>NIP {db.school.nipKepalaSekolah}</p>
                 </div>
