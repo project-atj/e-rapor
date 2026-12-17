@@ -139,6 +139,13 @@ export function StudentsModule() {
     }));
   };
 
+  const handleUpdateFields = (id: string, patch: Partial<Siswa>) => {
+    updateDb((prev) => ({
+      ...prev,
+      siswaList: prev.siswaList.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    }));
+  };
+
   const handleDeleteSiswa = (id: string) => {
     if (!confirm('Hapus data siswa ini?')) return;
     updateDb((prev) => ({
@@ -488,6 +495,43 @@ export function StudentsModule() {
               const live =
                 db.siswaList.find((item) => item.id === editingStudent.id) || editingStudent;
               const setField = (k: keyof Siswa, v: string) => handleUpdateField(live.id, k, v);
+              const setFields = (patch: Partial<Siswa>) => handleUpdateFields(live.id, patch);
+
+              const hasStudentAddr = Boolean(
+                live.dusun || live.rt || live.rw || live.desa || live.kecamatan || live.kabupaten
+              );
+              const isOrtuSameAsSiswa =
+                hasStudentAddr &&
+                live.dusunOrtu === live.dusun &&
+                live.rtOrtu === live.rt &&
+                live.rwOrtu === live.rw &&
+                live.desaOrtu === live.desa;
+
+              const buildAlamatOrtuText = () => {
+                const dusun = live.dusunOrtu || live.dusun;
+                const rt = live.rtOrtu || live.rt;
+                const rw = live.rwOrtu || live.rw;
+                const desa = live.desaOrtu || live.desa;
+                const kec = live.kecamatanOrtu || live.kecamatan;
+                const kab = live.kabupatenOrtu || live.kabupaten;
+                const parts: string[] = [];
+                if (dusun) parts.push(dusun);
+                if (rt || rw) parts.push(`RT.${rt || '-'} RW.${rw || '-'}`);
+                if (desa) parts.push(desa);
+                if (kec) parts.push(`Kec. ${kec}`);
+                if (kab) parts.push(kab);
+                return parts.join(', ');
+              };
+
+              const isWaliSameAsAyah =
+                Boolean(live.namaAyah?.trim()) &&
+                live.namaWali === live.namaAyah &&
+                live.pekerjaanWali === live.pekerjaanAyah;
+              const isWaliSameAsIbu =
+                Boolean(live.namaIbu?.trim()) &&
+                live.namaWali === live.namaIbu &&
+                live.pekerjaanWali === live.pekerjaanIbu;
+
               return (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                   <div>
@@ -636,6 +680,38 @@ export function StudentsModule() {
                       className="w-full mt-1 px-2.5 py-1.5 rounded border border-slate-300"
                     />
                   </div>
+                  <div className="md:col-span-3 pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700">Alamat Orang Tua</span>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={isOrtuSameAsSiswa}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setFields({
+                              dusunOrtu: live.dusun,
+                              rtOrtu: live.rt,
+                              rwOrtu: live.rw,
+                              desaOrtu: live.desa,
+                              kecamatanOrtu: live.kecamatan,
+                              kabupatenOrtu: live.kabupaten,
+                            });
+                          } else {
+                            setFields({
+                              dusunOrtu: '',
+                              rtOrtu: '',
+                              rwOrtu: '',
+                              desaOrtu: '',
+                              kecamatanOrtu: '',
+                              kabupatenOrtu: '',
+                            });
+                          }
+                        }}
+                        className="accent-indigo-600"
+                      />
+                      <span>Sama dengan alamat peserta didik</span>
+                    </label>
+                  </div>
                   <div>
                     <label className="font-semibold text-slate-600">Dusun / Jalan Orang Tua</label>
                     <input
@@ -644,6 +720,26 @@ export function StudentsModule() {
                       onChange={(e) => setField('dusunOrtu', e.target.value)}
                       className="w-full mt-1 px-2.5 py-1.5 rounded border border-slate-300"
                     />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="font-semibold text-slate-600">RT Ortu</label>
+                      <input
+                        type="text"
+                        value={live.rtOrtu}
+                        onChange={(e) => setField('rtOrtu', e.target.value)}
+                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-slate-600">RW Ortu</label>
+                      <input
+                        type="text"
+                        value={live.rwOrtu}
+                        onChange={(e) => setField('rwOrtu', e.target.value)}
+                        className="w-full mt-1 px-2.5 py-1.5 rounded border border-slate-300"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="font-semibold text-slate-600">Desa / Kelurahan Ortu</label>
@@ -654,8 +750,63 @@ export function StudentsModule() {
                       className="w-full mt-1 px-2.5 py-1.5 rounded border border-slate-300"
                     />
                   </div>
+                  <div className="md:col-span-3 pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700">Data Wali Siswa (Opsional)</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={isWaliSameAsAyah}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setFields({
+                                namaWali: live.namaAyah,
+                                alamatWali: buildAlamatOrtuText(),
+                                teleponWali: live.teleponOrtu,
+                                pekerjaanWali: live.pekerjaanAyah,
+                              });
+                            } else {
+                              setFields({
+                                namaWali: '',
+                                alamatWali: '',
+                                teleponWali: '',
+                                pekerjaanWali: '',
+                              });
+                            }
+                          }}
+                          className="accent-emerald-600"
+                        />
+                        <span>Sama dengan Ayah</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={isWaliSameAsIbu}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setFields({
+                                namaWali: live.namaIbu,
+                                alamatWali: buildAlamatOrtuText(),
+                                teleponWali: live.teleponOrtu,
+                                pekerjaanWali: live.pekerjaanIbu,
+                              });
+                            } else {
+                              setFields({
+                                namaWali: '',
+                                alamatWali: '',
+                                teleponWali: '',
+                                pekerjaanWali: '',
+                              });
+                            }
+                          }}
+                          className="accent-teal-600"
+                        />
+                        <span>Sama dengan Ibu</span>
+                      </label>
+                    </div>
+                  </div>
                   <div>
-                    <label className="font-semibold text-slate-600">Nama Wali (Opsional)</label>
+                    <label className="font-semibold text-slate-600">Nama Wali</label>
                     <input
                       type="text"
                       value={live.namaWali}
@@ -669,6 +820,15 @@ export function StudentsModule() {
                       type="text"
                       value={live.alamatWali}
                       onChange={(e) => setField('alamatWali', e.target.value)}
+                      className="w-full mt-1 px-2.5 py-1.5 rounded border border-slate-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-600">No. Telepon Wali</label>
+                    <input
+                      type="text"
+                      value={live.teleponWali}
+                      onChange={(e) => setField('teleponWali', e.target.value)}
                       className="w-full mt-1 px-2.5 py-1.5 rounded border border-slate-300"
                     />
                   </div>
