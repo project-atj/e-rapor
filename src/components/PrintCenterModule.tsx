@@ -285,11 +285,11 @@ export function PrintCenterModule() {
               </select>
             </div>
 
-            {/* Ukuran Font Khusus Rapor Hasil Belajar */}
-            {docType === 'rapor' && (
+            {/* Ukuran Font Khusus Rapor Hasil Belajar & Identitas */}
+            {(docType === 'rapor' || docType === 'identitas') && (
               <div
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs"
-                title="Atur ukuran huruf (pt) pada Rapor Hasil Belajar"
+                title="Atur ukuran huruf (pt) pada Rapor & Identitas"
               >
                 <span className="text-slate-600 font-medium">Ukuran:</span>
                 <button
@@ -1171,15 +1171,16 @@ export function PrintCenterModule() {
           targetStudents.map((siswa, sIdx) => (
             <div
               key={siswa.id}
-              className={`bg-white mx-auto max-w-[210mm] p-8 border border-slate-300 shadow-md print:shadow-none print:border-0 print:px-[18mm] print:py-[12mm] text-black ${
+              style={{ fontSize: `${raporFontSize}pt` }}
+              className={`bg-white mx-auto max-w-[210mm] p-8 border border-slate-300 shadow-md print:shadow-none print:border-0 print:px-[18mm] print:py-[12mm] text-black leading-[1.3] ${
                 sIdx < targetStudents.length - 1 ? 'page-break' : ''
               }`}
             >
               {/* Bagian Atas: Identitas Sekolah */}
               <div>
                 <div className="text-center mb-2.5">
-                  <h1 className="text-sm font-bold uppercase leading-tight">RAPOR</h1>
-                  <h2 className="text-sm font-bold uppercase leading-tight">
+                  <h1 className="text-[1.25em] font-bold uppercase leading-tight">RAPOR</h1>
+                  <h2 className="text-[1.25em] font-bold uppercase leading-tight">
                     {db.school.jenjang === 'SD'
                       ? 'SEKOLAH DASAR (SD)'
                       : db.school.jenjang === 'SMP'
@@ -1188,7 +1189,7 @@ export function PrintCenterModule() {
                   </h2>
                 </div>
 
-                <div className="space-y-[2px] text-[10.5px] leading-[1.3]">
+                <div className="space-y-[2px] text-[1em] leading-[1.3]">
                   {[
                     ['Nama Sekolah', db.school.namaSekolah],
                     ['NPSN', db.school.npsn],
@@ -1217,11 +1218,11 @@ export function PrintCenterModule() {
 
               {/* Bagian Bawah: Keterangan Diri Murid (18 Poin sesuai Sheet Identitas Rapor) */}
               <div>
-                <h2 className="text-center text-sm font-bold uppercase mb-2">
+                <h2 className="text-center text-[1.25em] font-bold uppercase mb-2">
                   KETERANGAN DIRI MURID
                 </h2>
 
-                <div className="space-y-[2px] text-[10.5px] leading-[1.3]">
+                <div className="space-y-[2px] text-[1em] leading-[1.3]">
                   {[
                     ['1.', 'Nama Peserta Didik (Lengkap)', siswa.nama],
                     ['2.', 'Nomor Induk / NISN', `${siswa.nis} / ${siswa.nisn}`],
@@ -1273,9 +1274,9 @@ export function PrintCenterModule() {
               </div>
 
               {/* Pas Foto 3x4 & Tanda Tangan Kepala Sekolah */}
-              <div className="grid grid-cols-12 pt-5 items-end text-[11px] avoid-break">
+              <div className="grid grid-cols-12 pt-5 items-end text-[1em] avoid-break">
                 <div className="col-span-5 flex justify-center">
-                  <div className="w-24 h-28 border border-black flex items-center justify-center text-center text-[10px] text-slate-500">
+                  <div className="w-24 h-28 border border-black flex items-center justify-center text-center text-[0.85em] text-slate-500">
                     Pas Foto
                     <br />3 x 4
                   </div>
