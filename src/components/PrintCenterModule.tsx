@@ -765,6 +765,20 @@ export function PrintCenterModule() {
                     <tr className="hidden print:table-row">
                       <th colSpan={4} className="h-[20mm] p-0 border-0 bg-white"></th>
                     </tr>
+                    <tr className="hidden print:table-row">
+                      <th colSpan={4} className="p-0 pb-2 border-0 bg-white text-left font-normal">
+                        <div className="flex items-center justify-between gap-2 text-[0.8em] text-slate-600 border-b border-slate-300 pb-1">
+                          <span>
+                            <strong className="text-black">{siswa.nama}</strong> • NIS/NISN:{' '}
+                            {siswa.nis} / {siswa.nisn}
+                          </span>
+                          <span>
+                            {db.school.namaSekolah} • Kelas {currentKelas?.nama} • Sem{' '}
+                            {selectedSemester} ({selectedTahunAjaran})
+                          </span>
+                        </div>
+                      </th>
+                    </tr>
                   </thead>
                   <tfoot className="hidden print:table-footer-group">
                     <tr>
@@ -783,63 +797,69 @@ export function PrintCenterModule() {
                         </div>
 
                         {/* Header Identitas Murid & Kelas (2 Kolom sesuai Sheet Cetak Rapor) */}
-                        <div className="grid grid-cols-12 gap-2 text-[1em] mb-4 pb-3 border-b-2 border-black">
-                          <div className="col-span-7 space-y-1">
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-4">Nama Murid</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-7 font-bold">{siswa.nama}</span>
+                        <div className="grid grid-cols-12 gap-x-4 text-[1em] mb-4 pb-3 border-b-2 border-black">
+                          <div className="col-span-8 space-y-1">
+                            <div className="flex items-baseline">
+                              <span className="w-[72px] shrink-0">Nama Murid</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1 font-bold">{siswa.nama}</span>
                             </div>
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-4">NIS/NISN</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-7">
+                            <div className="flex items-baseline">
+                              <span className="w-[72px] shrink-0">NIS/NISN</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1">
                                 {siswa.nis} / {siswa.nisn}
                               </span>
                             </div>
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-4">Sekolah</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-7">{db.school.namaSekolah}</span>
+                            <div className="flex items-baseline">
+                              <span className="w-[72px] shrink-0">Sekolah</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1">{db.school.namaSekolah}</span>
                             </div>
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-4">Alamat</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-7">{db.school.alamat}</span>
+                            <div className="flex items-baseline">
+                              <span className="w-[72px] shrink-0">Alamat</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1">{db.school.alamat}</span>
                             </div>
                           </div>
 
-                          <div className="col-span-5 space-y-1">
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-5">Kelas</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-6">{currentKelas?.nama}</span>
+                          <div className="col-span-4 space-y-1">
+                            <div className="flex items-baseline">
+                              <span className="w-[82px] shrink-0">Kelas</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1">{currentKelas?.nama}</span>
                             </div>
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-5">Fase</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-6">{currentKelas?.fase}</span>
+                            <div className="flex items-baseline">
+                              <span className="w-[82px] shrink-0">Fase</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1">{currentKelas?.fase}</span>
                             </div>
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-5">Semester</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-6">{selectedSemester}</span>
+                            <div className="flex items-baseline">
+                              <span className="w-[82px] shrink-0">Semester</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1">{selectedSemester}</span>
                             </div>
-                            <div className="grid grid-cols-12">
-                              <span className="col-span-5">Tahun Ajaran</span>
-                              <span className="col-span-1 text-center">:</span>
-                              <span className="col-span-6">{selectedTahunAjaran}</span>
+                            <div className="flex items-baseline">
+                              <span className="w-[82px] shrink-0">Tahun Ajaran</span>
+                              <span className="w-3 text-center shrink-0">:</span>
+                              <span className="flex-1">{selectedTahunAjaran}</span>
                             </div>
                           </div>
                         </div>
                       </td>
                     </tr>
-                    <tr className="bg-slate-100 font-bold text-center">
-                      <th className="border border-black p-2 w-10">No.</th>
-                      <th className="border border-black p-2 w-56">Mata Pelajaran</th>
-                      <th className="border border-black p-2 w-20">Nilai Akhir</th>
-                      <th className="border border-black p-2">Capaian Kompetensi</th>
-                    </tr>
+                    <tr>
+                      <td colSpan={4} className="p-0 border-0">
+                        <table className="w-full text-[1em] border-collapse">
+                          <thead>
+                            <tr className="bg-slate-100 font-bold text-center">
+                              <th className="border border-black p-2 w-10">No.</th>
+                              <th className="border border-black p-2 w-56">Mata Pelajaran</th>
+                              <th className="border border-black p-2 w-20">Nilai Akhir</th>
+                              <th className="border border-black p-2">Capaian Kompetensi</th>
+                            </tr>
+                          </thead>
+                          <tbody>
                     {buildRaporSubjectRows({
                       db,
                       siswa,
@@ -857,29 +877,29 @@ export function PrintCenterModule() {
                           <tr className="avoid-break">
                             <td
                               rowSpan={sameDesc ? 1 : 2}
-                              className="border border-black p-2 text-center align-middle"
+                              className="border border-black py-1 px-2 text-center align-middle"
                             >
                               {idx + 1}
                             </td>
                             <td
                               rowSpan={sameDesc ? 1 : 2}
-                              className="border border-black p-2 align-middle font-medium"
+                              className="border border-black py-1 px-2 align-middle font-medium"
                             >
                               {row.nama}
                             </td>
                             <td
                               rowSpan={sameDesc ? 1 : 2}
-                              className="border border-black p-2 text-center align-middle font-bold text-[1.15em]"
+                              className="border border-black py-1 px-2 text-center align-middle font-bold text-[1.15em]"
                             >
                               {row.nilaiAkhir ?? '-'}
                             </td>
-                            <td className="border border-black p-2 leading-snug">
+                            <td className="border border-black py-1 px-2 leading-tight">
                               {row.capaianTertinggi || '-'}
                             </td>
                           </tr>
                           {!sameDesc && (
                             <tr className="avoid-break">
-                              <td className="border border-black p-2 leading-snug">
+                              <td className="border border-black py-1 px-2 leading-tight">
                                 {row.capaianTerendah || '-'}
                               </td>
                             </tr>
@@ -887,6 +907,10 @@ export function PrintCenterModule() {
                         </React.Fragment>
                       );
                     })}
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
                     <tr>
                       <td colSpan={4} className="h-5 p-0 border-0"></td>
                     </tr>
