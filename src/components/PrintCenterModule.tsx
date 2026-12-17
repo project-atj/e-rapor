@@ -1081,7 +1081,7 @@ export function PrintCenterModule() {
 
                   <div className="text-center pt-2">
                     <p>Mengetahui,</p>
-                    <p className="mb-14">Kepala Sekolah</p>
+                    <p className="mb-20">Kepala Sekolah</p>
                     <p className="font-bold underline">{db.school.kepalaSekolah}</p>
                     <p>NUKS {db.school.nipKepalaSekolah}</p>
                   </div>
@@ -1126,7 +1126,7 @@ export function PrintCenterModule() {
                   </div>
                 )}
 
-                <div className="pt-10 space-y-1">
+                <div className="pt-20 space-y-1">
                   <h1 className="text-2xl font-bold tracking-wider uppercase">RAPOR</h1>
                   <h2 className="text-2xl font-bold tracking-wider uppercase">MURID</h2>
                   <h2 className="text-2xl font-bold tracking-wider uppercase">
@@ -1140,7 +1140,7 @@ export function PrintCenterModule() {
                 </div>
               </div>
 
-              <div className="mt-auto mb-8 pt-10 max-w-md mx-auto w-full space-y-5">
+              <div className="mt-auto mb-14 pt-6 max-w-md mx-auto w-full space-y-5">
                 <div>
                   <p className="text-sm font-semibold mb-1.5">Nama Murid:</p>
                   <div className="border-2 border-black py-2.5 px-4 text-lg font-bold uppercase tracking-wide bg-white/70">
@@ -1285,7 +1285,7 @@ export function PrintCenterModule() {
                   <p>
                     {db.school.kabupaten}, {formatIndonesianDate(db.school.tanggalMasuk)}
                   </p>
-                  <p className="mb-10">Kepala Sekolah,</p>
+                  <p className="mb-16">Kepala Sekolah,</p>
                   <p className="font-bold underline">{db.school.kepalaSekolah}</p>
                   <p>NIP {db.school.nipKepalaSekolah}</p>
                 </div>
@@ -1394,7 +1394,7 @@ export function PrintCenterModule() {
             <div className="grid grid-cols-2 text-xs pt-4 avoid-break">
               <div className="text-center">
                 <p>Mengetahui,</p>
-                <p className="mb-14">Kepala Sekolah</p>
+                <p className="mb-20">Kepala Sekolah</p>
                 <p className="font-bold underline">{db.school.kepalaSekolah}</p>
                 <p>NIP {db.school.nipKepalaSekolah}</p>
               </div>
